@@ -48,5 +48,12 @@ Raw MVP: rollout plans, health-metric evaluation, deterministic advance/pause/ro
 - [ ] Walkthrough GIF/video
 - [ ] Tag v1.0 release, update portfolio card to Shipped
 
+## Deployment (decided 2026-12-13)
+- **Frontend → Netlify**: React dashboard, auto-deploy from GitHub `main`, `netlify.toml` in repo, public demo link added here once live.
+- **Backend → Render**: Spring Boot Docker web service + PostgreSQL via `render.yaml` blueprint, health-check endpoint, env vars documented in README.
+- CORS locked to the Netlify origin via environment variable.
+- Honest note: free-tier backend sleeps when idle — first load may take ~30–60s. Seeded demo data so visitors can explore immediately after wake-up.
+- Deploy order follows build order: this project deploys when its Phase 1 ships, one by one.
+
 ---
 *Maintained by Saurabh Jaju. Roadmap first, then build phase by phase — checkboxes move only when code is merged and CI is green.*
