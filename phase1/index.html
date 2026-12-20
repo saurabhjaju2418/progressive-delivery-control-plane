@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progressive Delivery Control Plane - Phase 1 prototype</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f5f8;color:#171a21;line-height:1.5}
+html[data-theme=dark] body{background:#14161a;color:#eef0f4}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;padding:18px 22px;background:#fff;border-bottom:1px solid #dfe3ea}
+html[data-theme=dark] header,html[data-theme=dark] .card{background:#1d2026;border-color:#343945}
+h1{margin:0;font-size:24px;max-width:65ch}.sub{color:#5b6472;margin:4px 0 0;max-width:70ch}html[data-theme=dark] .sub{color:#aab2c0}
+main{max-width:1100px;margin:auto;padding:20px;display:grid;gap:16px}
+.card{background:#fff;border:1px solid #dfe3ea;border-radius:14px;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+button,select,input{font:inherit;padding:9px 12px;border:1px solid #c8cfdb;border-radius:9px;background:#fff;color:#171a21}
+html[data-theme=dark] button.secondary,html[data-theme=dark] select,html[data-theme=dark] input{background:#23262e;color:#eef0f4;border-color:#454c5c}
+button{background:#171a21;color:#fff;cursor:pointer;border-color:#171a21;font-weight:600}
+button.secondary{background:#fff;color:#171a21}button.danger{background:#fff;color:#8a1f1f;border-color:#d9a3a3}
+button:disabled{opacity:.45;cursor:not-allowed}label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+input,select{width:100%}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:150px}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;background:#e8ebf1;color:#171a21;font-size:12px;font-weight:700}
+.badge.bad{background:#fde3e3;color:#8a1f1f}.badge.good{background:#dff2e4;color:#14532d}.badge.warn{background:#fff0c2;color:#6b4e00}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #e3e7ee;vertical-align:top}
+html[data-theme=dark] th,html[data-theme=dark] td{border-color:#343945}
+.muted{color:#667085;font-size:14px}.error{color:#8a1f1f;font-weight:600}.ok{color:#14532d;font-weight:600}
+html[data-theme=dark] .error{color:#ff9c9c}html[data-theme=dark] .ok{color:#8fe3ae}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.step{border:2px solid #c8cfdb;border-radius:10px;padding:10px 14px;font-weight:700}
+.step.done{border-color:#14532d}.step.current{border-color:#171a21;text-decoration:underline}
+html[data-theme=dark] .step.current{border-color:#eef0f4}
+ul.log{margin:8px 0;padding-inline-start:20px}ul.log li{margin:6px 0}
+.empty{padding:22px;text-align:center;color:#667085;border:1px dashed #c8cfdb;border-radius:10px}
+:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+footer{padding:20px;text-align:center;color:#667085;font-size:13px}
+.progress{height:14px;background:#e8ebf1;border-radius:99px;overflow:hidden}.progress>div{height:100%;background:#171a21;transition:width .2s ease-out}
+html[data-theme=dark] .progress>div{background:#eef0f4}
+</style></head><body>
+<header><div><h1>Progressive Delivery Control Plane</h1><p class="sub">Release slowly: 5% -> 25% -> 50% -> 100%. Pause when health wobbles, roll back on hard failure. Dummy data only - this mirrors the real API policy.</p><p class="sub" id="demo-note"></p></div>
+<div class="row" style="min-width:320px;flex:0 1 480px">
+<div><label for="lang">Language / Bhasha</label><select id="lang"><option value="en">English (default)</option><option value="hi">Hindi</option><option value="ar">Arabic (RTL)</option></select></div>
+<div><label for="theme">Theme</label><select id="theme"><option value="light">Day (current)</option><option value="system">System</option><option value="dark">Dark</option></select></div>
+<div><button type="button" class="secondary" id="reset">Reset demo</button></div></div></header>
+<main>
+<section class="card"><h2>1. Release plan</h2>
+<div class="row"><div><label for="svc">Service name</label><input id="svc" value="checkout"></div>
+<div><label for="env">Environment</label><select id="env"><option>staging</option><option>production</option></select></div>
+<div><button type="button" id="create">Create + start release</button></div></div>
+<p class="muted">Rollout steps are fixed in this demo: 5%, 25%, 50%, 100% (the real API accepts any increasing steps ending at 100).</p>
+<div id="state"><div class="empty">No release yet. Create one above to begin - that is step 1 of 3.</div></div></section>
+<section class="card"><h2>2. Submit a health observation</h2>
+<p class="muted">Policy: under 100 samples = pause. Error rate 2%+ or p95 1000ms+ = pause. Error rate 5%+ or p95 1500ms+ = roll back. Otherwise advance one step.</p>
+<div class="row">
+<div><button type="button" class="secondary obs" data-k="healthy">Healthy (0.4% err, 420ms, 1500 samples)</button></div>
+<div><button type="button" class="secondary obs" data-k="soft">Soft warning (2.5% err, 800ms, 1500)</button></div>
+<div><button type="button" class="secondary obs" data-k="hard">Hard failure (6% err, 900ms, 1500)</button></div>
+<div><button type="button" class="secondary obs" data-k="low">Low samples (0.1% err, 300ms, 40)</button></div>
+<div><button type="button" id="resume">Resume paused release</button></div></div>
+<p id="msg" role="status"></p></section>
+<section class="card"><h2>3. Decision history (with reasons)</h2><div id="log"><div class="empty">No decisions yet. Submit an observation in step 2 and the reason will appear here.</div></div></section>
+</main>
+<footer>Self-contained Phase 1 prototype. No network calls, no real data, no sign-in. Open this file in any browser.</footer>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I18N={en:{demo:'Phase 1 local demo - dummy data only, nothing is sent anywhere.',reset:'Reset demo'},
+hi:{demo:'Phase 1 local demo - sirf dummy data, kuch bhi kahin bheja nahi jata.',reset:'Demo reset karein'},
+ar:{demo:'عرض محلي للمرحلة الأولى - بيانات تجريبية فقط، لا يتم إرسال أي شيء.',reset:'إعادة تعيين العرض'}};
+function applyPrefs(){const l=$('#lang').value,t=$('#theme').value;
+ document.documentElement.lang=l;document.documentElement.dir=(l==='ar'?'rtl':'ltr');
+ document.documentElement.dataset.theme=(t==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t);
+ $('#demo-note').textContent=I18N[l].demo;$('#reset').textContent=I18N[l].reset;
+ try{localStorage.setItem('p1-lang',l);localStorage.setItem('p1-theme',t);}catch(e){}}
+try{$('#lang').value=localStorage.getItem('p1-lang')||'en';$('#theme').value=localStorage.getItem('p1-theme')||'light';}catch(e){}
+$('#lang').onchange=applyPrefs;$('#theme').onchange=applyPrefs;applyPrefs();
+
+
+let rel=null;const steps=[5,25,50,100];
+const obs={healthy:{e:0.004,p:420,n:1500},soft:{e:0.025,p:800,n:1500},hard:{e:0.06,p:900,n:1500},low:{e:0.001,p:300,n:40}};
+function render(){const s=$('#state');
+ if(!rel){s.innerHTML='<div class="empty">No release yet. Create one above to begin - that is step 1 of 3.</div>';return;}
+ const badge=rel.status==='ACTIVE'?'good':rel.status==='PAUSED'?'warn':rel.status==='ROLLED_BACK'?'bad':'good';
+ s.innerHTML='<p><strong>'+esc(rel.svc)+'</strong> ('+esc(rel.env)+') <span class="badge '+badge+'">'+rel.status+'</span> '+
+  '<span class="muted">current traffic: '+(rel.idx<0?0:steps[rel.idx])+'%</span></p>'+
+  '<div class="steps">'+steps.map((v,i)=>'<span class="step '+(i<rel.idx?'done':i===rel.idx?'current':'')+'">'+(i<rel.idx?'Done: ':'')+v+'%'+(i===rel.idx?' (current)':'')+'</span>').join('')+'</div>'+
+  '<div class="progress" aria-label="rollout progress"><div style="width:'+(rel.idx<0?0:steps[rel.idx])+'%"></div></div>';
+ $('#log').innerHTML=rel.log.length?'<ul class="log">'+rel.log.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div class="empty">No decisions yet.</div>';
+ $('#resume').disabled=rel.status!=='PAUSED';
+ $('#resume').title=rel.status!=='PAUSED'?'Resume is only available when the release is PAUSED.':'';
+ document.querySelectorAll('.obs').forEach(b=>{b.disabled=rel.status!=='ACTIVE';b.title=rel.status!=='ACTIVE'?'Observations need an ACTIVE release. Create one, or resume if paused.':'';});
+}
+$('#create').onclick=()=>{const svc=$('#svc').value.trim();
+ if(!svc){$('#msg').innerHTML='<span class="error">Service name is empty. Type a name like checkout, then create again.</span>';return;}
+ rel={svc:svc,env:$('#env').value,idx:0,status:'ACTIVE',log:['Release created and started at 5% traffic.']};
+ $('#msg').innerHTML='<span class="ok">Release started at 5%. Now submit a health observation.</span>';render();};
+document.querySelectorAll('.obs').forEach(b=>b.onclick=()=>{if(!rel||rel.status!=='ACTIVE')return;const o=obs[b.dataset.k];let d,why;
+ if(o.n<100){d='PAUSED';why='only '+o.n+' samples (need 100+) - not enough evidence to advance safely.';}
+ else if(o.e>=0.05||o.p>=1500){d='ROLLED_BACK';why='hard threshold crossed (error '+(o.e*100).toFixed(1)+'%, p95 '+o.p+'ms).';}
+ else if(o.e>=0.02||o.p>=1000){d='PAUSED';why='soft threshold crossed (error '+(o.e*100).toFixed(1)+'%, p95 '+o.p+'ms) - watch before advancing.';}
+ else if(rel.idx>=steps.length-1){d='COMPLETED';why='healthy at 100% - rollout complete.';}
+ else{rel.idx++;d='ACTIVE';why='healthy (error '+(o.e*100).toFixed(1)+'%, p95 '+o.p+'ms, '+o.n+' samples) - advanced to '+steps[rel.idx]+'%.';}
+ rel.status=d;rel.log.unshift(d+': '+why);$('#msg').textContent='Decision: '+d+' - '+why;render();});
+$('#resume').onclick=()=>{if(rel&&rel.status==='PAUSED'){rel.status='ACTIVE';rel.log.unshift('RESUMED by operator at '+steps[rel.idx]+'%.');render();}};
+$('#reset').onclick=()=>{rel=null;$('#msg').textContent='';render();};
+render();
+
+</script></body></html>
