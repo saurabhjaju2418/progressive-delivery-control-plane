@@ -56,7 +56,9 @@ itself control Kubernetes, a service mesh, or cloud routing.
 5. Read the **decision log**: every advance, pause and rollback has a
    written reason. With the **approval gate** on, a human must approve each
    advance. Language (English default / हिन्दी / العربية RTL), theme
-   (Glass / Dark / System / Day) and role are at the top.
+   (Glass / Dark / System / Day), gem accent (Default + Sapphire, Emerald,
+   Rubellite, Topaz, Amethyst, Aquamarine, Peridot, Tourmaline, Onyx, Diamond —
+   the same gem pack as VaultFind) and role are at the top.
 
 ### Example scenario
 
@@ -90,7 +92,8 @@ needs no backend.
   (Healthy / Soft warning / Hard failure / Low sample), custom metrics form,
   decision log with plain-English reasons, pause/resume/approve, and rollback
   as a separated 2-step confirm. English default with Hindi + Arabic (RTL)
-  picker (never auto-switches), Glass/Dark/System/Day themes, viewer
+  picker (never auto-switches), Glass/Dark/System/Day themes plus an optional
+   gem accent (Default unchanged, or one of 10 gems) saved on the device, viewer
   (read-only, disabled buttons explain why) vs operator roles, sample mode
   banner when the backend is absent or waking.
 - **Versioned API** `/api/v1/releases`: create (steps must strictly increase
