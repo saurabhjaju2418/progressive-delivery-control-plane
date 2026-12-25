@@ -193,11 +193,13 @@ function render(){
  $$(".scen").forEach(b=>b.disabled=!canAct||r.status!=="ACTIVE");
  $("#metricsBtn").disabled=!canAct||r.status!=="ACTIVE";
  $("#pauseBtn").disabled=!canAct||r.status!=="ACTIVE";
- $("#resumeBtn").disabled=!canAct||r.status!=="PAUSED";
+ $("#resumeBtn").disabled=!canAct||r.status!=="PAUSED"||r.pendingApproval;
  $("#approveBtn").disabled=!canAct||!r.pendingApproval;
  $("#rollbackBtn").disabled=!canAct||r.status==="ROLLED_BACK"||r.status==="COMPLETED";
+ $("#rollbackYes").disabled=!canAct;$("#rollbackNo").disabled=!canAct;
+ if(viewer)$("#rollback-confirm").hidden=true;
  $("#act-why").textContent=viewer?t("viewerWhy"):(r&&r.status!=="ACTIVE"?t("needActive"):"");
- const rows=log.filter(e=>!live||e.releaseId===selectedId||true);
+ const rows=log.filter(e=>e.releaseId===selectedId);
  $("#log").innerHTML=rows.length?`<ul class="log">${rows.slice().reverse().map(e=>
    `<li>${badge(e.decision==="ADVANCE"?"ACTIVE":e.decision)} <strong>${esc(e.decision)}</strong>
     <span class="badge">${e.trafficPercentAfter}%</span><br>${esc(e.reason)}</li>`).join("")}</ul>`
@@ -218,7 +220,9 @@ $("#createBtn").onclick=async()=>{try{
    status:steps[0]===100?"COMPLETED":"ACTIVE",pendingApproval:false};
   releases.unshift(r);selectedId=r.id}
  msg(t("created"));render()}catch(e){msg(e.message,false)}};
-async function submitMetrics(errPct,p95,samples){const r=sel();if(!r)return;try{
+async function submitMetrics(errPct,p95,samples){const r=sel();if(!r)return;
+ if(!Number.isFinite(errPct)||errPct<0||errPct>100||!Number.isFinite(p95)||p95<1||!Number.isFinite(samples)||samples<1){msg("Fix: error % 0-100, p95 at least 1 ms, samples at least 1.",false);return}
+ try{
  if(live){await api(`/api/v1/releases/${r.id}/metrics`,{method:"POST",
    body:JSON.stringify({errorRate:errPct/100,latencyP95Ms:p95,sampleCount:samples})});
   await refreshLiveOne(r.id)}
@@ -239,7 +243,7 @@ async function action(name,local){const r=sel();if(!r)return;try{
  if(live){await api(`/api/v1/releases/${r.id}/${name}`,{method:"POST"});await refreshLiveOne(r.id)}
  else local(r);render()}catch(e){msg(e.message,false)}}
 $("#pauseBtn").onclick=()=>action("pause",r=>r.status="PAUSED");
-$("#resumeBtn").onclick=()=>action("resume",r=>{r.status="ACTIVE";r.pendingApproval=false});
+$("#resumeBtn").onclick=()=>{const r=sel();if(r&&r.pendingApproval){msg("Approval is pending. Fix: approve the advance or roll back.",false);return}action("resume",x=>x.status="ACTIVE")};
 $("#approveBtn").onclick=()=>action("approve",r=>{r.pendingApproval=false;
  r.stepIndex=Math.min(r.stepIndex+1,r.rolloutSteps.length-1);r.trafficPercent=r.rolloutSteps[r.stepIndex];
  r.status=r.trafficPercent===100?"COMPLETED":"ACTIVE"});

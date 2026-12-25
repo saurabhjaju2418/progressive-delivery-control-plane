@@ -11,9 +11,10 @@ Saurabh's browser logins (Gate 2). Do not claim a live URL until verified.
 
 ## 2. Backend — Render free
 1. render.com -> New -> Blueprint -> connect this repo (uses `render.yaml`), free plan.
-2. IMPORTANT JDBC check: Render's database `connectionString` is
-   `postgres://user:pass@host/db`. This app reads a JDBC URL. If the service
-   fails to connect, set env vars manually instead:
+2. JDBC note: Render's database `connectionString` is
+   `postgres://user:pass@host/db`; the app converts it to a JDBC URL at
+   startup (DeliveryApplication), so the Blueprint env vars work as-is.
+   Only if the service still fails to connect, set env vars manually:
    `DATABASE_URL=jdbc:postgresql://<host>:5432/delivery`, `DATABASE_USER`,
    `DATABASE_PASSWORD` from the Render database page (Internal Database URL parts).
 3. Wait for deploy, open `https://<service>.onrender.com/actuator/health`.

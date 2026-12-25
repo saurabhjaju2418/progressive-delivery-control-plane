@@ -115,6 +115,19 @@ class ReleaseApiTest {
            .andExpect(jsonPath("$.pendingApproval").value(false));
     }
 
+    @Test void resumeCannotDropPendingApproval() throws Exception {
+        String id = create(",\"requireApproval\":true");
+        act(id, "start");
+        metrics(id, "{\"errorRate\":0.004,\"latencyP95Ms\":420,\"sampleCount\":1500}", "PAUSE");
+        mvc.perform(post("/api/v1/releases/" + id + "/resume").header("X-Role","operator"))
+           .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/releases/" + id))
+           .andExpect(jsonPath("$.pendingApproval").value(true));
+        act(id, "approve");
+        mvc.perform(get("/api/v1/releases/" + id))
+           .andExpect(jsonPath("$.trafficPercent").value(25));
+    }
+
     @Test void manualPauseRollbackAndResumeRules() throws Exception {
         String id = create("");
         mvc.perform(post("/api/v1/releases/" + id + "/resume").header("X-Role","operator"))

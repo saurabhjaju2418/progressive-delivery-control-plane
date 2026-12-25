@@ -92,7 +92,9 @@ public class ReleaseService {
         Release r = load(id);
         if (r.status != ReleaseStatus.PAUSED)
             throw new IllegalStateException("Only a PAUSED release can resume. Current status: " + r.status);
-        r.status = ReleaseStatus.ACTIVE; r.pendingApproval = false; r.updatedAt = Instant.now();
+        if (r.pendingApproval)
+            throw new IllegalStateException("Approval is pending for this release. Fix: approve the advance or roll back; resume would silently drop the approval gate.");
+        r.status = ReleaseStatus.ACTIVE; r.updatedAt = Instant.now();
         return ReleaseView.of(r);
     }
 
