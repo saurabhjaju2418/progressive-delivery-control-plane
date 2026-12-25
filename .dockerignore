@@ -1,0 +1,9 @@
+.git
+.github
+target
+frontend
+docs
+k8s
+*.md
+.wrangler
+node_modules

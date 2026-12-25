@@ -1,0 +1,22 @@
+# Optional: needs an ingress controller (kind/minikube add-on, free/local).
+# Without one, use kubectl port-forward instead (guide step 3). The host name
+# below is a local example only - add it to your hosts file for local testing.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: progressive-delivery-control-plane
+  namespace: progressive-delivery-control-plane
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "2m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: delivery.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: progressive-delivery-control-plane
+                port: { name: http }

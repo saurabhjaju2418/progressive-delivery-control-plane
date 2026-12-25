@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: progressive-delivery-control-plane
+  namespace: progressive-delivery-control-plane
+  labels:
+    app.kubernetes.io/name: progressive-delivery-control-plane
+    app.kubernetes.io/part-of: jazz-portfolio
+    app.kubernetes.io/component: api
+    track: stable
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below full capacity during an update
+      maxSurge: 1         # add the new pod first, then remove the old one
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: progressive-delivery-control-plane
+      track: stable
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: progressive-delivery-control-plane
+        app.kubernetes.io/part-of: jazz-portfolio
+        app.kubernetes.io/component: api
+        track: stable
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          # Local kind/minikube: build + load this image (see deployment guide).
+          # A real cluster would use a registry image with a version tag/digest,
+          # never a floating tag, so rollback is exact.
+          image: progressive-delivery-control-plane:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef: { name: progressive-delivery-control-plane-config }
+            - secretRef: { name: progressive-delivery-control-plane-secret }
+          # Startup probe: gives Flyway + Spring time to boot before the
+          # other probes are allowed to judge (and restart) the pod.
+          startupProbe:
+            httpGet: { path: /actuator/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 24   # up to ~2 minutes to start
+          # Readiness: "may I receive traffic?" DB down = not ready = no traffic,
+          # but the pod is NOT restarted.
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          # Liveness: "am I stuck?" Only a dead process fails this -> restart.
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "768Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

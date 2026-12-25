@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: progressive-delivery-control-plane
+  labels:
+    app.kubernetes.io/name: progressive-delivery-control-plane
+    app.kubernetes.io/part-of: jazz-portfolio

@@ -1,0 +1,13 @@
+# Apply everything except the secret example:
+#   kubectl apply -k k8s/
+# Create the real secret first (see secret.example.yaml), or pods will wait.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: progressive-delivery-control-plane
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

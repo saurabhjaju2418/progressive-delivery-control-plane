@@ -1,0 +1,85 @@
+# CANARY track - NOT applied by `kubectl apply -k k8s/` on purpose.
+# This project IS a progressive-delivery control plane, so its own release
+# follows the same rule it teaches: small traffic first, watch, then grow.
+#
+# How the app's trafficPercent maps to plain Kubernetes:
+#   Plain Kubernetes has no percentage traffic split. Two honest options:
+#   1. Replica ratio (this file): the shared Service in
+#      service-canary-shared.yaml selects BOTH tracks, so traffic is split
+#      roughly by ready-pod count. Example: stable 19 + canary 1 ~= 5%.
+#      Coarse, but needs zero extra software. Good for local kind/minikube.
+#   2. Ingress weight (ingress-canary.yaml): nginx ingress can send an exact
+#      weight % to the canary Service. This matches 5/25/50/100 exactly.
+#      Needs the nginx ingress controller (free, local add-on).
+#   A service mesh / Argo Rollouts / Flagger would automate this; they are
+#   deliberately NOT required here (zero spend, no extra moving parts).
+#   Today the control plane records the decision + reason; a human (or a
+#   future Phase C actuator) runs the kubectl commands in the guide.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: progressive-delivery-control-plane-canary
+  namespace: progressive-delivery-control-plane
+  labels:
+    app.kubernetes.io/name: progressive-delivery-control-plane
+    app.kubernetes.io/part-of: jazz-portfolio
+    app.kubernetes.io/component: api
+    track: canary
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: progressive-delivery-control-plane
+      track: canary
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: progressive-delivery-control-plane
+        app.kubernetes.io/part-of: jazz-portfolio
+        app.kubernetes.io/component: api
+        track: canary
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          # Set this to the NEW version image before applying. Rollback is
+          # scaling this Deployment to 0 - stable is never touched.
+          image: progressive-delivery-control-plane:canary
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef: { name: progressive-delivery-control-plane-config }
+            - secretRef: { name: progressive-delivery-control-plane-secret }
+          startupProbe:
+            httpGet: { path: /actuator/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "768Mi" }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

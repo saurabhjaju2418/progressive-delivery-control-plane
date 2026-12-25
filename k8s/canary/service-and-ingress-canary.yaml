@@ -1,0 +1,42 @@
+# Canary routing helpers - apply only during a canary release (see guide).
+# 1) Canary-only Service: used by the weighted ingress below.
+apiVersion: v1
+kind: Service
+metadata:
+  name: progressive-delivery-control-plane-canary
+  namespace: progressive-delivery-control-plane
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: progressive-delivery-control-plane
+    track: canary
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# 2) Weighted canary Ingress (nginx). Same host as k8s/ingress.yaml; nginx
+#    sends `canary-weight` percent of requests here, the rest to stable.
+#    Change the weight to match the control plane's current step:
+#    5 -> 25 -> 50 -> 100. At 100, promote: update the stable Deployment
+#    image, then delete this ingress + scale canary to 0.
+#    Rollback at any step: set weight 0 or delete this ingress (instant,
+#    stable pods were never changed), then scale canary to 0.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: progressive-delivery-control-plane-canary
+  namespace: progressive-delivery-control-plane
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-weight: "5"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: delivery.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: progressive-delivery-control-plane-canary
+                port: { name: http }

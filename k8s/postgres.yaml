@@ -1,0 +1,61 @@
+# Local-cluster database only (kind/minikube). In the live zero-spend setup
+# the database is Render Postgres (shared beacon-db, own schema - see guide).
+# A real production database would be managed, backed up, and outside the
+# app namespace; this manifest exists so the local demo runs end to end.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: progressive-delivery-control-plane
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: progressive-delivery-control-plane
+  labels: { app.kubernetes.io/name: postgres }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # one writer only; never two on one volume
+  selector:
+    matchLabels: { app.kubernetes.io/name: postgres }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ name: pg, containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: "delivery" }
+            - { name: POSTGRES_USER, value: "delivery" }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: progressive-delivery-control-plane-secret, key: DATABASE_PASSWORD }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "delivery"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: postgres-data } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: progressive-delivery-control-plane
+spec:
+  type: ClusterIP
+  selector: { app.kubernetes.io/name: postgres }
+  ports:
+    - { name: pg, port: 5432, targetPort: pg }

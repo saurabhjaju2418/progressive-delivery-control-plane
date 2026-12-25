@@ -1,0 +1,12 @@
+# Non-secret settings only. Secrets go in secret.yaml (see secret.example.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: progressive-delivery-control-plane-config
+  namespace: progressive-delivery-control-plane
+data:
+  PORT: "8080"
+  DATABASE_URL: "jdbc:postgresql://postgres:5432/delivery"
+  DATABASE_USER: "delivery"
+  CORS_ORIGINS: "http://localhost:*,https://*.pages.dev"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
