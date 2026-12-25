@@ -1,8 +1,7 @@
 target/
+*.class
 .idea/
 *.iml
-.env
-.env.*
-!.env.example
-*.log
-
+.DS_Store
+node_modules/
+.wrangler/

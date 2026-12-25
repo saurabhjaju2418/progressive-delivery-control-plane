@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" data-theme="glass">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progressive Delivery Control Plane — Release Console</title>
+<meta name="description" content="Release slowly with evidence: 5% to 100%, pause on warning, roll back on hard failure. Every decision has a written reason.">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#10131c;--muted:#3d465c;--glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.78);--line:rgba(16,19,28,.18);--accent:#10131c;--on-accent:#fff;--danger:#8a1f1f;--ok:#14532d;--warn:#6b4e00}
+html[data-theme="dark"]{--ink:#eef1f8;--muted:#b9c2d6;--glass:rgba(18,21,32,.66);--glass2:rgba(24,28,42,.82);--line:rgba(255,255,255,.22);--accent:#eef1f8;--on-accent:#10131c;--danger:#ff9c9c;--ok:#8fe3ae;--warn:#ffd97a}
+html[data-theme="day"]{--glass:rgba(255,255,255,.92);--glass2:#fff}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);line-height:1.55;min-height:100vh}
+/* vivid classical-painting-like backdrop seen through near-transparent glass */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+ radial-gradient(60% 50% at 15% 10%,#f6c177 0,transparent 60%),
+ radial-gradient(55% 45% at 85% 15%,#7aa7ff 0,transparent 60%),
+ radial-gradient(70% 60% at 80% 90%,#b565d8 0,transparent 62%),
+ radial-gradient(60% 55% at 10% 90%,#3fa37c 0,transparent 60%),
+ linear-gradient(160deg,#f7e8c9,#cfd9f2 45%,#e7d3f2)}
+html[data-theme="dark"] body::before{filter:brightness(.45) saturate(1.2)}
+header,main,footer{max-width:1120px;margin:auto;padding:16px}
+.panel{background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);
+ border:1px solid var(--line);border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 8px 32px rgba(16,19,28,.14)}
+h1{font-size:28px;margin:0;max-width:65ch}h2{font-size:19px;margin:0 0 8px}
+.sub,.muted{color:var(--muted);max-width:72ch}.small{font-size:13px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1;min-width:160px}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+ background:var(--glass2);color:var(--ink)}
+button{font:inherit;font-weight:650;padding:10px 16px;border-radius:12px;border:1px solid var(--accent);
+ background:var(--accent);color:var(--on-accent);cursor:pointer;transition:transform .18s ease-out,opacity .18s ease-out}
+button.secondary{background:var(--glass2);color:var(--ink);border-color:var(--line)}
+button.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:not(:disabled):active{transform:scale(.98)}
+:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--glass2)}
+.badge.good{color:var(--ok)}.badge.warn{color:var(--warn)}.badge.bad{color:var(--danger)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.step{padding:10px 14px;border-radius:12px;border:2px solid var(--line);font-weight:700;background:var(--glass2)}
+.step.done{border-color:var(--ok)}.step.current{border-color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.progress{height:14px;border-radius:99px;background:var(--glass2);border:1px solid var(--line);overflow:hidden}
+.progress>div{height:100%;background:var(--accent);transition:width .22s ease-out}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.rel{text-align:start;width:100%}
+.rel[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:2px}
+.log{list-style:none;padding:0;margin:0}.log li{padding:10px 0;border-bottom:1px solid var(--line)}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+.error{color:var(--danger);font-weight:650}.ok{color:var(--ok);font-weight:650}
+.danger-zone{margin-top:22px;padding-top:16px;border-top:2px dashed var(--danger)}
+.banner{font-weight:650}
+@media(max-width:480px){h1{font-size:23px}.panel{padding:16px;border-radius:16px}}
+</style>
+</head>
+<body>
+<header><div class="panel">
+ <h1 data-i18n="title">Progressive Delivery Control Plane</h1>
+ <p class="sub" data-i18n="subtitle">Release slowly, with evidence: 5% → 25% → 50% → 100%. Pause when health wobbles, roll back on hard failure. Every decision shows its reason.</p>
+ <p class="banner" id="mode" role="status"></p>
+ <div class="row">
+  <div><label for="lang" data-i18n="language">Language (mother tongue)</label>
+   <select id="lang"><option value="en">English (default)</option><option value="hi">हिन्दी</option><option value="ar">العربية</option></select></div>
+  <div><label for="theme" data-i18n="theme">Theme</label>
+   <select id="theme"><option value="glass" data-i18n="glass">Glass (current)</option><option value="dark" data-i18n="dark">Dark</option><option value="system" data-i18n="system">System</option><option value="day" data-i18n="day">Day</option></select></div>
+  <div><label for="role" data-i18n="role">Role</label>
+   <select id="role"><option value="operator" data-i18n="operator">Operator (can act)</option><option value="viewer" data-i18n="viewer">Viewer (read-only)</option></select></div>
+ </div>
+</div></header>
+<main>
+ <section class="panel" aria-labelledby="h-create"><h2 id="h-create" data-i18n="create">1. Create a release</h2>
+  <div class="row">
+   <div><label for="svc" data-i18n="service">Service name</label><input id="svc" value="checkout"></div>
+   <div><label for="env" data-i18n="env">Environment</label><select id="env"><option>staging</option><option>production</option></select></div>
+   <div><label for="artifact" data-i18n="artifact">Artifact / version</label><input id="artifact" value="sha256:demo-build"></div>
+   <div><label for="steps" data-i18n="steps">Rollout steps % (must increase, end 100)</label><input id="steps" value="5,25,50,100" aria-describedby="steps-msg"></div>
+  </div>
+  <p id="steps-msg" class="small" role="status"></p>
+  <div class="row">
+   <div><label for="minSamples" data-i18n="minSamples">Minimum samples</label><input id="minSamples" type="number" value="100" min="1"></div>
+   <div><label for="softErr" data-i18n="softErr">Soft error % (pause)</label><input id="softErr" type="number" step="0.1" value="2"></div>
+   <div><label for="hardErr" data-i18n="hardErr">Hard error % (rollback)</label><input id="hardErr" type="number" step="0.1" value="5"></div>
+   <div><label for="softP95" data-i18n="softP95">Soft p95 ms (pause)</label><input id="softP95" type="number" value="1000"></div>
+   <div><label for="hardP95" data-i18n="hardP95">Hard p95 ms (rollback)</label><input id="hardP95" type="number" value="1500"></div>
+   <div><label for="approval" data-i18n="approval">Approval gate</label><select id="approval"><option value="no" data-i18n="no">No</option><option value="yes" data-i18n="yes">Yes — approve each advance</option></select></div>
+  </div>
+  <p><button id="createBtn" data-i18n="createBtn">Create + start release</button>
+     <span id="create-why" class="small muted"></span></p>
+  <p id="msg" role="status"></p>
+ </section>
+
+ <section class="panel" aria-labelledby="h-list"><h2 id="h-list" data-i18n="releases">2. Releases</h2>
+  <div id="list" class="grid"></div>
+ </section>
+
+ <section class="panel" aria-labelledby="h-detail"><h2 id="h-detail" data-i18n="detail">3. Selected release</h2>
+  <div id="detail"></div>
+  <h2 style="margin-top:20px" data-i18n="observe">Submit a health observation</h2>
+  <p class="muted small" data-i18n="policyNote">One tap runs a scenario, or type your own numbers. Low samples pause; soft limits pause; hard limits roll back; healthy advances one step.</p>
+  <div class="row" id="scenarios">
+   <div><button class="secondary scen" data-k="healthy" data-i18n="healthy">Healthy</button></div>
+   <div><button class="secondary scen" data-k="warning" data-i18n="warning">Soft warning</button></div>
+   <div><button class="secondary scen" data-k="hard" data-i18n="hard">Hard failure</button></div>
+   <div><button class="secondary scen" data-k="low" data-i18n="low">Low sample</button></div>
+  </div>
+  <div class="row">
+   <div><label for="mErr" data-i18n="mErr">Error rate %</label><input id="mErr" type="number" step="0.1" value="0.4"></div>
+   <div><label for="mP95" data-i18n="mP95">p95 latency ms</label><input id="mP95" type="number" value="420"></div>
+   <div><label for="mSamples" data-i18n="mSamples">Samples</label><input id="mSamples" type="number" value="1500"></div>
+   <div><button id="metricsBtn" data-i18n="submitMetrics">Submit metrics</button></div>
+  </div>
+  <p id="act-why" class="small muted"></p>
+  <div class="row">
+   <div><button id="pauseBtn" class="secondary" data-i18n="pause">Pause</button></div>
+   <div><button id="resumeBtn" class="secondary" data-i18n="resume">Resume</button></div>
+   <div><button id="approveBtn" data-i18n="approve">Approve advance</button></div>
+  </div>
+  <div class="danger-zone">
+   <p class="error" data-i18n="dangerNote">Danger zone — rollback returns traffic to 0%.</p>
+   <button id="rollbackBtn" class="danger" data-i18n="rollback">Roll back…</button>
+   <span id="rollback-confirm" hidden>
+     <button id="rollbackYes" class="danger" data-i18n="rollbackYes">Yes, roll back to 0%</button>
+     <button id="rollbackNo" class="secondary" data-i18n="cancel">Cancel</button>
+   </span>
+  </div>
+ </section>
+
+ <section class="panel" aria-labelledby="h-log"><h2 id="h-log" data-i18n="log">4. Decision log (with reasons)</h2>
+  <div id="log"></div>
+ </section>
+</main>
+<footer><p class="muted small" data-i18n="footer">Records desired traffic and decisions; it does not control Kubernetes or cloud routing. Sample data is labelled. MIT licensed.</p></footer>
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const I={
+en:{title:"Progressive Delivery Control Plane",subtitle:"Release slowly, with evidence: 5% → 25% → 50% → 100%. Pause when health wobbles, roll back on hard failure. Every decision shows its reason.",language:"Language (mother tongue)",theme:"Theme",glass:"Glass (current)",dark:"Dark",system:"System",day:"Day",role:"Role",operator:"Operator (can act)",viewer:"Viewer (read-only)",create:"1. Create a release",service:"Service name",env:"Environment",artifact:"Artifact / version",steps:"Rollout steps % (must increase, end 100)",minSamples:"Minimum samples",softErr:"Soft error % (pause)",hardErr:"Hard error % (rollback)",softP95:"Soft p95 ms (pause)",hardP95:"Hard p95 ms (rollback)",approval:"Approval gate",no:"No",yes:"Yes — approve each advance",createBtn:"Create + start release",releases:"2. Releases",detail:"3. Selected release",observe:"Submit a health observation",policyNote:"One tap runs a scenario, or type your own numbers. Low samples pause; soft limits pause; hard limits roll back; healthy advances one step.",healthy:"Healthy",warning:"Soft warning",hard:"Hard failure",low:"Low sample",mErr:"Error rate %",mP95:"p95 latency ms",mSamples:"Samples",submitMetrics:"Submit metrics",pause:"Pause",resume:"Resume",approve:"Approve advance",dangerNote:"Danger zone — rollback returns traffic to 0%.",rollback:"Roll back…",rollbackYes:"Yes, roll back to 0%",cancel:"Cancel",log:"4. Decision log (with reasons)",footer:"Records desired traffic and decisions; it does not control Kubernetes or cloud routing. Sample data is labelled. MIT licensed.",sample:"Sample data — backend not connected or waking up. Everything works locally in your browser.",live:"Connected to backend API.",viewerWhy:"Viewer role is read-only — switch to Operator to act.",stepsOk:"Steps look good.",stepsBad:"Fix: steps must strictly increase and end at 100, e.g. 5,25,50,100.",policyBad:"Fix: soft limits must be below hard limits.",noRelease:"No release yet. Create one above — that is step 1.",noLog:"No decisions yet. Submit an observation above and the reason will appear here.",traffic:"traffic",pending:"Awaiting approval",created:"Release created and started.",needActive:"Metrics need an ACTIVE release. Resume it first if paused."},
+hi:{title:"प्रोग्रेसिव डिलीवरी कंट्रोल प्लेन",subtitle:"सबूत के साथ धीरे-धीरे रिलीज़ करें: 5% → 25% → 50% → 100%। सेहत डगमगाए तो रोकें, बड़ी खराबी पर वापस लें। हर निर्णय का कारण दिखेगा।",language:"भाषा (मातृभाषा)",theme:"थीम",glass:"ग्लास (वर्तमान)",dark:"डार्क",system:"सिस्टम",day:"दिन",role:"भूमिका",operator:"ऑपरेटर (कार्रवाई कर सकता है)",viewer:"दर्शक (केवल देखें)",create:"1. रिलीज़ बनाएँ",service:"सेवा का नाम",env:"पर्यावरण",artifact:"आर्टिफैक्ट / संस्करण",steps:"रोलआउट चरण % (बढ़ते हुए, अंत 100)",minSamples:"न्यूनतम सैंपल",softErr:"सॉफ्ट त्रुटि % (रोकें)",hardErr:"हार्ड त्रुटि % (वापस लें)",softP95:"सॉफ्ट p95 ms (रोकें)",hardP95:"हार्ड p95 ms (वापस लें)",approval:"अनुमोदन गेट",no:"नहीं",yes:"हाँ — हर बढ़ोतरी स्वीकृत करें",createBtn:"रिलीज़ बनाएँ + शुरू करें",releases:"2. रिलीज़",detail:"3. चुनी हुई रिलीज़",observe:"सेहत की रिपोर्ट भेजें",policyNote:"एक टैप से परिदृश्य चलाएँ, या अपने नंबर लिखें। कम सैंपल = रोकें; सॉफ्ट सीमा = रोकें; हार्ड सीमा = वापस लें; स्वस्थ = एक चरण आगे।",healthy:"स्वस्थ",warning:"हल्की चेतावनी",hard:"बड़ी खराबी",low:"कम सैंपल",mErr:"त्रुटि दर %",mP95:"p95 विलंब ms",mSamples:"सैंपल",submitMetrics:"मेट्रिक्स भेजें",pause:"रोकें",resume:"फिर शुरू करें",approve:"बढ़ोतरी स्वीकृत करें",dangerNote:"खतरा क्षेत्र — रोलबैक ट्रैफ़िक 0% पर ले जाएगा।",rollback:"वापस लें…",rollbackYes:"हाँ, 0% पर वापस लें",cancel:"रद्द करें",log:"4. निर्णय लॉग (कारण सहित)",footer:"यह इच्छित ट्रैफ़िक और निर्णय दर्ज करता है; Kubernetes या क्लाउड रूटिंग नियंत्रित नहीं करता। नमूना डेटा लेबल किया गया है। MIT लाइसेंस।",sample:"नमूना डेटा — बैकएंड जुड़ा नहीं है या जाग रहा है। सब कुछ आपके ब्राउज़र में स्थानीय रूप से चलता है।",live:"बैकएंड API से जुड़ा है।",viewerWhy:"दर्शक भूमिका केवल देखने के लिए है — कार्रवाई हेतु ऑपरेटर चुनें।",stepsOk:"चरण ठीक लग रहे हैं।",stepsBad:"सुधार: चरण लगातार बढ़ें और 100 पर खत्म हों, जैसे 5,25,50,100।",policyBad:"सुधार: सॉफ्ट सीमा हार्ड सीमा से कम होनी चाहिए।",noRelease:"अभी कोई रिलीज़ नहीं। ऊपर एक बनाएँ — यह चरण 1 है।",noLog:"अभी कोई निर्णय नहीं। ऊपर रिपोर्ट भेजें, कारण यहाँ दिखेगा।",traffic:"ट्रैफ़िक",pending:"अनुमोदन प्रतीक्षित",created:"रिलीज़ बनी और शुरू हुई।",needActive:"मेट्रिक्स के लिए ACTIVE रिलीज़ चाहिए। रुकी हो तो पहले फिर शुरू करें।"},
+ar:{title:"منصة التحكم في التسليم التدريجي",subtitle:"أطلق ببطء وبالدليل: 5% ← 25% ← 50% ← 100%. أوقف عند اهتزاز الصحة، وتراجع عند الفشل الكبير. كل قرار يظهر سببه.",language:"اللغة (الأم)",theme:"المظهر",glass:"زجاجي (الحالي)",dark:"داكن",system:"النظام",day:"نهاري",role:"الدور",operator:"مشغّل (يمكنه التصرف)",viewer:"مشاهد (قراءة فقط)",create:"1. إنشاء إصدار",service:"اسم الخدمة",env:"البيئة",artifact:"النسخة / الأثر",steps:"خطوات الطرح % (متزايدة وتنتهي 100)",minSamples:"الحد الأدنى للعينات",softErr:"خطأ لين % (إيقاف)",hardErr:"خطأ صلب % (تراجع)",softP95:"p95 لين ms (إيقاف)",hardP95:"p95 صلب ms (تراجع)",approval:"بوابة الموافقة",no:"لا",yes:"نعم — وافق على كل تقدّم",createBtn:"إنشاء + بدء الإصدار",releases:"2. الإصدارات",detail:"3. الإصدار المحدد",observe:"إرسال ملاحظة صحة",policyNote:"نقرة واحدة تشغّل سيناريو، أو اكتب أرقامك. عينات قليلة = إيقاف؛ حد لين = إيقاف؛ حد صلب = تراجع؛ صحي = خطوة للأمام.",healthy:"صحي",warning:"تحذير لين",hard:"فشل صلب",low:"عينات قليلة",mErr:"معدل الخطأ %",mP95:"زمن p95 ms",mSamples:"العينات",submitMetrics:"إرسال المقاييس",pause:"إيقاف",resume:"استئناف",approve:"الموافقة على التقدم",dangerNote:"منطقة خطر — التراجع يعيد الحركة إلى 0%.",rollback:"تراجع…",rollbackYes:"نعم، تراجع إلى 0%",cancel:"إلغاء",log:"4. سجل القرارات (مع الأسباب)",footer:"يسجل الحركة المطلوبة والقرارات؛ لا يتحكم في Kubernetes أو توجيه السحابة. البيانات التجريبية موسومة. رخصة MIT.",sample:"بيانات تجريبية — الخادم غير متصل أو يستيقظ. كل شيء يعمل محليًا في متصفحك.",live:"متصل بواجهة الخادم.",viewerWhy:"دور المشاهد للقراءة فقط — بدّل إلى مشغّل للتصرف.",stepsOk:"الخطوات سليمة.",stepsBad:"إصلاح: يجب أن تتزايد الخطوات وتنتهي عند 100، مثل 5,25,50,100.",policyBad:"إصلاح: يجب أن تكون الحدود اللينة أقل من الصلبة.",noRelease:"لا إصدار بعد. أنشئ واحدًا أعلاه — هذه الخطوة 1.",noLog:"لا قرارات بعد. أرسل ملاحظة أعلاه وسيظهر السبب هنا.",traffic:"حركة",pending:"بانتظار الموافقة",created:"تم إنشاء الإصدار وبدؤه.",needActive:"المقاييس تحتاج إصدارًا نشطًا. استأنفه أولًا إن كان موقوفًا."}};
+let lang="en"; const t=k=>(I[lang]&&I[lang][k])||I.en[k]||k;
+/* Sample-mode state (labelled). API base via ?api=https://host — then /api/v1 is used. */
+const apiBase=new URLSearchParams(location.search).get("api")||"";
+let live=false, seq=2, selectedId="sample-1";
+let releases=[
+ {id:"sample-1",service:"checkout",environment:"staging",artifactRef:"sha256:demo-build",rolloutSteps:[5,25,50,100],stepIndex:0,trafficPercent:5,status:"ACTIVE",minSamples:100,softErrorRate:.02,hardErrorRate:.05,softP95Ms:1000,hardP95Ms:1500,requireApproval:false,pendingApproval:false},
+ {id:"sample-2",service:"search",environment:"production",artifactRef:"v2.4.1",rolloutSteps:[10,50,100],stepIndex:1,trafficPercent:50,status:"PAUSED",minSamples:100,softErrorRate:.02,hardErrorRate:.05,softP95Ms:1000,hardP95Ms:1500,requireApproval:true,pendingApproval:false}];
+let log=[{releaseId:"sample-1",decision:"ADVANCE",reason:"Healthy: error rate 0.40% and p95 420 ms over 1500 samples are within policy. Advanced one step.",trafficPercentAfter:5}];
+const sel=()=>releases.find(r=>r.id===selectedId)||releases[0];
+const isViewer=()=>$("#role").value==="viewer";
+function parseSteps(raw){const a=String(raw).split(",").map(s=>Number(s.trim()));
+ if(!a.length||a.some(n=>!Number.isInteger(n))||a[a.length-1]!==100)return null;
+ let p=0;for(const n of a){if(n<=p||n>100)return null;p=n}return a}
+function decide(r,err,p95,samples){
+ if(samples<r.minSamples)return["PAUSE",`Only ${samples} samples, below minimum ${r.minSamples}. Paused: not enough evidence.`];
+ if(err>=r.hardErrorRate||p95>=r.hardP95Ms)return["ROLLBACK",`Hard threshold breached (error ${(err*100).toFixed(2)}%, p95 ${p95} ms). Rolled back to 0%.`];
+ if(err>=r.softErrorRate||p95>=r.softP95Ms)return["PAUSE",`Soft threshold exceeded (error ${(err*100).toFixed(2)}%, p95 ${p95} ms). Paused for review.`];
+ return["ADVANCE",`Healthy: error ${(err*100).toFixed(2)}% and p95 ${p95} ms over ${samples} samples. Advanced one step.`]}
+async function api(path,opts={}){const c=new AbortController();const to=setTimeout(()=>c.abort(),6000);
+ try{const r=await fetch(apiBase+path,{...opts,signal:c.signal,headers:{"Content-Type":"application/json","X-Role":$("#role").value}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d}
+ finally{clearTimeout(to)}}
+async function tryLive(){if(!apiBase)return;try{const d=await api("/api/v1/releases");
+ if(Array.isArray(d)){releases=d;live=true;selectedId=releases[0]?.id;if(selectedId)await loadLog()}}catch(e){live=false}}
+async function loadLog(){if(!live||!selectedId)return;try{log=await api(`/api/v1/releases/${selectedId}/evaluations`)}catch(e){}}
+function badge(s){const c=s==="COMPLETED"||s==="ACTIVE"?"good":s==="PAUSED"?"warn":s==="ROLLED_BACK"?"bad":"";
+ return `<span class="badge ${c}">${esc(s)}</span>`}
+function render(){
+ $$("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));
+ document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ $("#mode").textContent=live?t("live"):t("sample");
+ const steps=parseSteps($("#steps").value);
+ const policyOk=Number($("#softErr").value)<Number($("#hardErr").value)&&Number($("#softP95").value)<Number($("#hardP95").value);
+ $("#steps-msg").textContent=steps?(policyOk?t("stepsOk"):t("policyBad")):t("stepsBad");
+ $("#steps-msg").className="small "+(steps&&policyOk?"ok":"error");
+ const viewer=isViewer();
+ $("#createBtn").disabled=viewer||!steps||!policyOk;
+ $("#create-why").textContent=viewer?t("viewerWhy"):"";
+ $("#list").innerHTML=releases.length?releases.map(r=>
+  `<button class="secondary rel" data-id="${esc(r.id)}" aria-pressed="${r.id===selectedId}">
+   <strong>${esc(r.service)}</strong> · ${esc(r.environment)}<br>${badge(r.status)}
+   <span class="badge">${r.trafficPercent}% ${t("traffic")}</span>${r.pendingApproval?` <span class="badge warn">${t("pending")}</span>`:""}
+   <br><span class="small muted">${esc(r.artifactRef)}</span></button>`).join("")
+  :`<div class="empty">${t("noRelease")}</div>`;
+ $$(".rel").forEach(b=>b.onclick=async()=>{selectedId=b.dataset.id;$("#rollback-confirm").hidden=true;await loadLog();render()});
+ const r=sel();
+ $("#detail").innerHTML=r?`<p><strong>${esc(r.service)}</strong> · ${esc(r.environment)} · ${esc(r.artifactRef)} ${badge(r.status)}
+   ${r.pendingApproval?`<span class="badge warn">${t("pending")}</span>`:""}</p>
+  <div class="steps">${r.rolloutSteps.map((s,i)=>`<span class="step ${i<r.stepIndex?"done":""} ${i===r.stepIndex?"current":""}">${s}%${i===r.stepIndex?" ●":""}</span>`).join("")}</div>
+  <div class="progress" role="progressbar" aria-valuenow="${r.trafficPercent}" aria-valuemin="0" aria-valuemax="100"><div style="width:${r.trafficPercent}%"></div></div>
+  <p class="small muted">${r.trafficPercent}% ${t("traffic")} · min ${r.minSamples} · soft ${(r.softErrorRate*100)}%/${r.softP95Ms}ms · hard ${(r.hardErrorRate*100)}%/${r.hardP95Ms}ms</p>`
+  :`<div class="empty">${t("noRelease")}</div>`;
+ const canAct=!!r&&!viewer;
+ $$(".scen").forEach(b=>b.disabled=!canAct||r.status!=="ACTIVE");
+ $("#metricsBtn").disabled=!canAct||r.status!=="ACTIVE";
+ $("#pauseBtn").disabled=!canAct||r.status!=="ACTIVE";
+ $("#resumeBtn").disabled=!canAct||r.status!=="PAUSED";
+ $("#approveBtn").disabled=!canAct||!r.pendingApproval;
+ $("#rollbackBtn").disabled=!canAct||r.status==="ROLLED_BACK"||r.status==="COMPLETED";
+ $("#act-why").textContent=viewer?t("viewerWhy"):(r&&r.status!=="ACTIVE"?t("needActive"):"");
+ const rows=log.filter(e=>!live||e.releaseId===selectedId||true);
+ $("#log").innerHTML=rows.length?`<ul class="log">${rows.slice().reverse().map(e=>
+   `<li>${badge(e.decision==="ADVANCE"?"ACTIVE":e.decision)} <strong>${esc(e.decision)}</strong>
+    <span class="badge">${e.trafficPercentAfter}%</span><br>${esc(e.reason)}</li>`).join("")}</ul>`
+  :`<div class="empty">${t("noLog")}</div>`;
+}
+function msg(s,ok=true){$("#msg").textContent=s;$("#msg").className=ok?"ok":"error"}
+async function refreshLiveOne(id){const d=await api(`/api/v1/releases/${id}`);
+ const i=releases.findIndex(r=>r.id===id);if(i>=0)releases[i]=d;await loadLog()}
+$("#createBtn").onclick=async()=>{try{
+ const steps=parseSteps($("#steps").value);if(!steps)return;
+ const body={service:$("#svc").value.trim()||"service",environment:$("#env").value,artifactRef:$("#artifact").value.trim()||"demo",
+  rolloutSteps:steps.join(","),minSamples:Number($("#minSamples").value),softErrorRate:Number($("#softErr").value)/100,
+  hardErrorRate:Number($("#hardErr").value)/100,softP95Ms:Number($("#softP95").value),hardP95Ms:Number($("#hardP95").value),
+  requireApproval:$("#approval").value==="yes"};
+ if(live){const c=await api("/api/v1/releases",{method:"POST",body:JSON.stringify(body)});
+  const s=await api(`/api/v1/releases/${c.id}/start`,{method:"POST"});releases.unshift(s);selectedId=s.id;await loadLog()}
+ else{const r={id:"sample-"+(++seq),...body,rolloutSteps:steps,stepIndex:0,trafficPercent:steps[0],
+   status:steps[0]===100?"COMPLETED":"ACTIVE",pendingApproval:false};
+  releases.unshift(r);selectedId=r.id}
+ msg(t("created"));render()}catch(e){msg(e.message,false)}};
+async function submitMetrics(errPct,p95,samples){const r=sel();if(!r)return;try{
+ if(live){await api(`/api/v1/releases/${r.id}/metrics`,{method:"POST",
+   body:JSON.stringify({errorRate:errPct/100,latencyP95Ms:p95,sampleCount:samples})});
+  await refreshLiveOne(r.id)}
+ else{let[d,reason]=decide(r,errPct/100,p95,samples);
+  if(d==="ROLLBACK"){r.status="ROLLED_BACK";r.trafficPercent=0;r.pendingApproval=false}
+  else if(d==="PAUSE")r.status="PAUSED";
+  else if(r.requireApproval){d="PAUSE";r.status="PAUSED";r.pendingApproval=true;
+   reason=`Healthy metrics, but approval is required. Paused at ${r.trafficPercent}% awaiting operator approval.`}
+  else{r.stepIndex=Math.min(r.stepIndex+1,r.rolloutSteps.length-1);r.trafficPercent=r.rolloutSteps[r.stepIndex];
+   r.status=r.trafficPercent===100?"COMPLETED":"ACTIVE"}
+  log.push({releaseId:r.id,decision:d,reason,trafficPercentAfter:r.trafficPercent})}
+ render()}catch(e){msg(e.message,false)}}
+const SCEN={healthy:[0.4,420,1500],warning:[2.5,800,1500],hard:[6,900,1500],low:[0.1,300,40]};
+$$(".scen").forEach(b=>b.onclick=()=>{const[a,c,d]=SCEN[b.dataset.k];
+ $("#mErr").value=a;$("#mP95").value=c;$("#mSamples").value=d;submitMetrics(a,c,d)});
+$("#metricsBtn").onclick=()=>submitMetrics(Number($("#mErr").value),Number($("#mP95").value),Number($("#mSamples").value));
+async function action(name,local){const r=sel();if(!r)return;try{
+ if(live){await api(`/api/v1/releases/${r.id}/${name}`,{method:"POST"});await refreshLiveOne(r.id)}
+ else local(r);render()}catch(e){msg(e.message,false)}}
+$("#pauseBtn").onclick=()=>action("pause",r=>r.status="PAUSED");
+$("#resumeBtn").onclick=()=>action("resume",r=>{r.status="ACTIVE";r.pendingApproval=false});
+$("#approveBtn").onclick=()=>action("approve",r=>{r.pendingApproval=false;
+ r.stepIndex=Math.min(r.stepIndex+1,r.rolloutSteps.length-1);r.trafficPercent=r.rolloutSteps[r.stepIndex];
+ r.status=r.trafficPercent===100?"COMPLETED":"ACTIVE"});
+$("#rollbackBtn").onclick=()=>{$("#rollback-confirm").hidden=false;$("#rollbackYes").focus()};
+$("#rollbackNo").onclick=()=>{$("#rollback-confirm").hidden=true};
+$("#rollbackYes").onclick=()=>{$("#rollback-confirm").hidden=true;
+ action("rollback",r=>{r.status="ROLLED_BACK";r.trafficPercent=0;r.pendingApproval=false;
+  log.push({releaseId:r.id,decision:"ROLLBACK",reason:"Manual rollback by operator. Traffic returned to 0%.",trafficPercentAfter:0})})};
+$("#lang").onchange=e=>{lang=e.target.value;render()};
+$("#role").onchange=render;
+["steps","softErr","hardErr","softP95","hardP95"].forEach(id=>$("#"+id).addEventListener("input",render));
+function applyTheme(v){const dark=v==="dark"||(v==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+ document.documentElement.dataset.theme=dark?"dark":v}
+$("#theme").onchange=e=>applyTheme(e.target.value);
+tryLive().then(render);
+</script>
+</body></html>

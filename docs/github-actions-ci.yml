@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test (includes Testcontainers Postgres on the runner)
+        run: mvn -B verify
+      - name: Frontend smoke (no build step)
+        run: |
+          test -f frontend/index.html
+          grep -q "api/v1" frontend/index.html
+          grep -q "Sample data" frontend/index.html

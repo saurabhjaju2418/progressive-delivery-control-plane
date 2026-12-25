@@ -1,0 +1,23 @@
+# Render free tier (zero spend). Create via Render dashboard -> New -> Blueprint,
+# or New -> Web Service from this repo + a free PostgreSQL database.
+# NOTE: free web services sleep; first request can take ~30-120s. Free DB may expire.
+services:
+  - type: web
+    name: progressive-delivery-control-plane-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: {name: delivery-db, property: connectionString}
+      - key: DATABASE_USER
+        fromDatabase: {name: delivery-db, property: user}
+      - key: DATABASE_PASSWORD
+        fromDatabase: {name: delivery-db, property: password}
+      - key: CORS_ORIGINS
+        value: https://*.pages.dev,http://localhost:*
+databases:
+  - name: delivery-db
+    plan: free
+    databaseName: delivery
+    user: delivery

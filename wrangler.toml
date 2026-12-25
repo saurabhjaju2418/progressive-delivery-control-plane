@@ -1,0 +1,5 @@
+# Cloudflare Pages (free): dashboard -> Workers & Pages -> Create -> Pages ->
+# Connect to Git -> this repo. Build command: (none). Output directory: frontend
+name = "progressive-delivery-control-plane"
+pages_build_output_dir = "frontend"
+compatibility_date = "2026-12-25"
