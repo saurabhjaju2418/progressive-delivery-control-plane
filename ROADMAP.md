@@ -1,6 +1,6 @@
 # Roadmap — Progressive Delivery Control Plane
 
-**Status: Building (Phase A+B done locally, deploy pending Gate 2 browser steps).**
+**Status: Building (Phase A+B; glass console live on Pages in sample mode, backend not verified live, phone tap test pending).**
 
 ## In plain English
 Release slowly with evidence: 5% → 25% → 50% → 100%, pause on warning,
@@ -13,8 +13,8 @@ roll back on hard failure, every decision with a written reason.
 - [x] Tests: step validation, advance/pause/rollback thresholds, low-sample
       pause, resume rules, approval gate, viewer/operator roles, history.
 - [x] API versioned to `/api/v1`.
-- [ ] CI green on GitHub (workflow prepared in `docs/github-actions-ci.yml`;
-      GitHub App cannot push workflows — paste via browser, `docs/DEPLOY.md`).
+- [ ] CI green on GitHub (workflow is on GitHub via browser paste; green run
+      not claimed here).
 
 ## Phase B — Glass release console
 - [x] Glass console: list/create (live validation), policy editor, approval
@@ -23,7 +23,9 @@ roll back on hard failure, every decision with a written reason.
 - [x] i18n English default + Hindi + Arabic RTL; Glass/Dark/System/Day.
 - [x] Viewer vs operator; sample mode labelled; backend via `?api=`.
 - [x] Deploy config: `render.yaml` + Cloudflare Pages (`frontend/`).
-- [ ] Live deploy + phone tap test (Gate 2, Saurabh's browser logins).
+- [x] Cloudflare Pages live deploy — https://progressive-delivery-control-plane.pages.dev (verified 2026-12-25, sample mode default, auto-deploys on push)
+- [x] Plain-English Help / how-it-works in README + console (i18n en/hi/ar)
+- [ ] Render backend live deploy verified + phone tap test (Gate 2, Saurabh's browser logins).
 
 ## Phase C — Guardrails + real orchestration (local)
 - [ ] Signed metrics ingestion, audit log, OIDC/JWT (replace demo X-Role).

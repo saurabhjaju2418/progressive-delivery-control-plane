@@ -8,9 +8,11 @@
 
 Java 21 · Spring Boot · PostgreSQL · Flyway · Docker · Glass release console
 
-**Status: Building (Phase A+B) — not live yet.** Deploy config is ready
-(`render.yaml`, Cloudflare Pages `frontend/`); see `docs/DEPLOY.md`.
-The console runs in clearly-labelled sample mode until a backend is connected.
+**Status: Building (Phase A+B). Live demo console:**
+https://progressive-delivery-control-plane.pages.dev (Cloudflare Pages,
+verified 2026-12-25; clearly-labelled sample mode by default). The backend
+API is **not verified live** yet; see `docs/DEPLOY.md` and
+[ROADMAP.md](ROADMAP.md) for honest phase status.
 
 </div>
 
@@ -20,6 +22,65 @@ A new software version should not go to everyone at once. Give it to 5% of
 traffic, watch health, then 25%, 50%, 100%. If health wobbles, pause. If it
 breaks hard, roll back to 0%. Every decision is recorded with a written reason,
 so anyone can answer "why did the release move?" later.
+
+## Help — how it works (plain English, no tech background needed)
+
+### What is this for?
+
+A new software version can break things. Instead of giving it to everyone at
+once, this app gives it to a few people first (5%), watches health, and only
+then gives it to more people — 25%, 50%, 100%. If health wobbles it pauses;
+if it breaks hard it rolls back to 0%, so users stay on the old, safe
+version. Every decision is recorded with a written reason.
+
+### Who uses it?
+
+A **release manager / operator** runs the rollout. A **viewer** can only
+watch (buttons are disabled, with the reason shown). Customers never see
+this screen — it is the control room. Trying the live demo is safe: sample
+data runs only in your browser and changes no real traffic. Honest boundary:
+this records the *desired* traffic percentage and decisions; it does not
+itself control Kubernetes, a service mesh, or cloud routing.
+
+### Use it step by step
+
+1. Open the [live demo](https://progressive-delivery-control-plane.pages.dev),
+   keep the defaults, and tap **Create + start release**. It begins at the
+   first step, for example 5% of traffic.
+2. Tap **Healthy**. Health looks good, so it advances exactly one step,
+   for example 5% → 25%.
+3. Tap **Soft warning** or **Low sample**. It pauses instead of guessing.
+   Fix the problem, then tap **Resume**.
+4. Tap **Hard failure**. It rolls back to 0% automatically. You can also
+   roll back by hand in the separated danger zone (two taps).
+5. Read the **decision log**: every advance, pause and rollback has a
+   written reason. With the **approval gate** on, a human must approve each
+   advance. Language (English default / हिन्दी / العربية RTL), theme
+   (Glass / Dark / System / Day) and role are at the top.
+
+### Example scenario
+
+The checkout service gets a new version. At 5% everything is healthy, so it
+moves to 25%. Then errors rise to 2.5% — a soft warning — so it pauses.
+The team fixes the cause and resumes. Later errors jump to 6%, a hard
+failure, so it rolls back to 0% and users stay on the old, safe version.
+The decision log shows each of these moves with its numbers and reason.
+
+### What happens in the background (simple words)
+
+You set safety limits first (per release). **Samples** means how many
+requests were checked — too few, and the app refuses to guess and pauses.
+**Error rate** means how many requests failed. **p95** means the slow end of
+response time. Healthy numbers advance exactly one step, warning numbers
+pause, bad numbers roll back, and every decision is saved with its reason
+so anyone can answer "why did the release move?" later.
+
+### `/api/v1` in simple words
+
+`/api/v1/releases` is the address developers use to talk to the backend;
+**v1 means version 1**, so future changes will not break older apps that
+use it. If you are not a developer, ignore it — the demo's sample mode
+needs no backend.
 
 ## What works (Phase A+B)
 
@@ -71,9 +132,16 @@ a local kind-cluster traffic-shift demo (live demo stays simulated, labelled).
 
 ## Deploy (zero spend)
 
-Cloudflare Pages (frontend) + Render free (API + Postgres). Browser steps and
-the CI-workflow paste step are in [`docs/DEPLOY.md`](docs/DEPLOY.md). Free
-backend sleeps — first load can take ~30–120 s; sample mode covers that.
+Cloudflare Pages (frontend) — **live** at
+https://progressive-delivery-control-plane.pages.dev, auto-deploys on push
+to `main`, sample mode by default. Render free (API + Postgres) is not
+verified live yet; remaining steps are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Free backend sleeps — first load can take ~30–120 s; sample mode covers that.
+Full CI/CD + Docker + Kubernetes step-by-step guide (local Docker,
+kind/minikube, canary + rollback, Cloudflare/Render, verify checklist):
+[`docs/DEPLOYMENT-CI-CD-DOCKER-K8S.md`](docs/DEPLOYMENT-CI-CD-DOCKER-K8S.md)
+— manifests in `k8s/` (canary in `k8s/canary/`), local stack in
+`docker-compose.yml`, ready-to-paste CI workflow in `docs/github-actions-ci.yml`.
 
 ## License
 

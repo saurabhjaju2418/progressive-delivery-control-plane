@@ -1,13 +1,15 @@
 # Deploy (zero spend) — browser steps, honest status
 
-Status today: **not deployed live yet.** Config is ready; the steps below need
-Saurabh's browser logins (Gate 2). Do not claim a live URL until verified.
+Status (2026-12-25): **glass console live** at
+https://progressive-delivery-control-plane.pages.dev (Cloudflare Pages,
+sample mode by default, auto-deploys on push to `main`); CI workflow is on
+GitHub. **Backend not verified live** — the Render steps below remain and
+need Saurabh's browser logins (Gate 2).
 
-## 1. CI workflow (GitHub App cannot push `.github/workflows/*`)
-1. Open github.com/saurabhjaju2418/progressive-delivery-control-plane
-2. Add file -> Create new file -> path `.github/workflows/ci.yml`
-3. Paste the contents of `docs/github-actions-ci.yml`, commit to `main`.
-4. Actions tab should run build + tests (Testcontainers Postgres works on runners).
+## 1. CI workflow — done
+`.github/workflows/ci.yml` is on GitHub (pasted via the web UI; the GitHub
+App cannot push workflow files). Pushes run build + tests (Testcontainers
+Postgres works on runners).
 
 ## 2. Backend — Render free
 1. render.com -> New -> Blueprint -> connect this repo (uses `render.yaml`), free plan.
@@ -21,7 +23,7 @@ Saurabh's browser logins (Gate 2). Do not claim a live URL until verified.
    Free tier sleeps: first load may take ~30-120 seconds.
 4. Verify API: `curl https://<service>.onrender.com/api/v1/releases`
 
-## 3. Frontend — Cloudflare Pages free
+## 3. Frontend — Cloudflare Pages free — done, live
 1. Cloudflare dashboard -> Workers & Pages -> Create -> Pages -> Connect to Git.
 2. Select this repo (add it to the Cloudflare GitHub App if not listed).
 3. Build command: leave empty. Build output directory: `frontend`.
