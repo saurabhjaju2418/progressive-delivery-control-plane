@@ -20,6 +20,6 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Test and package
-        run: ./mvnw -B verify
+        run: mvn -B verify
       - name: Build Docker image
         run: docker build -t progressive-delivery-control-plane:ci .
