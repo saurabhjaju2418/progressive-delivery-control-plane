@@ -143,4 +143,12 @@ class ReleaseApiTest {
         mvc.perform(get("/api/v1/releases/00000000-0000-0000-0000-000000000000"))
            .andExpect(status().isNotFound());
     }
+
+    @Test void listIsPaginatedAndCapped() throws Exception {
+        create("");
+        mvc.perform(get("/api/v1/releases?page=0&size=1"))
+           .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/v1/releases?size=100000")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/releases")).andExpect(status().isOk());
+    }
 }

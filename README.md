@@ -101,6 +101,17 @@ needs no backend.
   `pause`, `resume`, `approve`, `rollback`, `evaluations` (immutable history).
   Writes require header `X-Role: operator`; viewer/no role gets 403 with a fix
   hint. OpenAPI UI at `/swagger-ui.html`, health at `/actuator/health`.
+
+**Safety in simple words:** this public demo needs no password on purpose —
+the data is practice data. For real use, set a secret `API_KEY` in the
+server environment; from then on, only requests carrying a matching
+`X-Api-Key` header can change anything (viewing stays open), and requests
+without it get `401` with a plain-English fix hint. With `API_KEY` unset
+(the demo default) nothing changes. The server also allows at most 120
+requests a minute per client address (`RATE_LIMIT_PER_MINUTE`, `0` disables);
+over that it answers `429` with `Retry-After`. Lists are capped:
+`GET /api/v1/releases` (and `.../evaluations`) return at most 100 rows,
+same JSON array as before; use `?page=0&size=20` to page through.
 - **Policy** (per release, defaults shown): under 100 samples pauses; error
   rate ≥ 5% or p95 ≥ 1500 ms rolls back; error rate ≥ 2% or p95 ≥ 1000 ms
   pauses; healthy advances exactly one step. With the approval gate on, a

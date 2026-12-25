@@ -7,7 +7,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-/** Versioned API: /api/v1/... (Phase A+B). Writes require X-Role: operator. */
+/** Versioned API: /api/v1/... (Phase A+B). Writes require X-Role: operator.
+ *  If the API_KEY environment variable is set, writes also need a matching
+ *  X-Api-Key header (ApiKeyRateLimitFilter); unset = demo behaviour unchanged. */
 @RestController
 @RequestMapping("/api/v1/releases")
 public class ReleaseController {
@@ -19,7 +21,9 @@ public class ReleaseController {
                               @Valid @RequestBody CreateReleaseRequest r) {
         RoleGuard.requireOperator(role); return service.create(r);
     }
-    @GetMapping public List<ReleaseView> list() { return service.list(); }
+    @GetMapping public List<ReleaseView> list(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) { return service.list(page, size); }
     @GetMapping("/{id}") public ReleaseView get(@PathVariable UUID id) { return service.get(id); }
 
     @PostMapping("/{id}/start")
@@ -48,5 +52,7 @@ public class ReleaseController {
         RoleGuard.requireOperator(role); return service.rollback(id);
     }
     @GetMapping("/{id}/evaluations")
-    public List<EvaluationView> history(@PathVariable UUID id) { return service.history(id); }
+    public List<EvaluationView> history(@PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) { return service.history(id, page, size); }
 }

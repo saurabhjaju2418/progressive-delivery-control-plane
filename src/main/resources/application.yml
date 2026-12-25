@@ -25,4 +25,9 @@ server:
   shutdown: graceful
 spring.lifecycle.timeout-per-shutdown-phase: 20s
 app:
+  # Optional: set API_KEY in the environment and writes must send a matching
+  # X-Api-Key header. Unset = demo mode, no key needed (reads always open).
+  api-key: ${API_KEY:}
+  # Per-IP request cap on /api/**; over the cap = HTTP 429. 0 disables.
+  rate-limit-per-minute: ${RATE_LIMIT_PER_MINUTE:120}
   cors-origins: ${CORS_ORIGINS:http://localhost:*,https://*.pages.dev}

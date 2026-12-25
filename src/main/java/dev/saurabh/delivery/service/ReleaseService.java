@@ -4,6 +4,7 @@ import dev.saurabh.delivery.api.*;
 import dev.saurabh.delivery.domain.*;
 import dev.saurabh.delivery.repo.*;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -34,10 +35,20 @@ public class ReleaseService {
             req.artifactRef().trim(), joined, t, Boolean.TRUE.equals(req.requireApproval()), Instant.now())));
     }
 
+    /** Backward-compatible capped list: same JSON array shape as before.
+        No params = first page, max 100. ?page=0&size=20 pages through;
+        size clamped to 1..100, page to >= 0. (No N+1 here: ReleaseView
+        is built from the row itself, no per-row query.) */
     @Transactional(readOnly = true)
-    public List<ReleaseView> list() {
-        return releases.findAllByOrderByCreatedAtDesc().stream().map(ReleaseView::of).toList();
+    public List<ReleaseView> list(int page, int size) {
+        int p = Math.max(0, page);
+        int s = Math.max(1, Math.min(size, 100));
+        return releases.findAllByOrderByCreatedAtDesc(PageRequest.of(p, s))
+                .getContent().stream().map(ReleaseView::of).toList();
     }
+
+    @Transactional(readOnly = true)
+    public List<ReleaseView> list() { return list(0, 100); }
 
     @Transactional(readOnly = true)
     public ReleaseView get(UUID id) { return ReleaseView.of(load(id)); }
@@ -121,9 +132,15 @@ public class ReleaseService {
     }
 
     @Transactional(readOnly = true)
-    public List<EvaluationView> history(UUID id) {
+    public List<EvaluationView> history(UUID id) { return history(id, 0, 100); }
+
+    @Transactional(readOnly = true)
+    public List<EvaluationView> history(UUID id, int page, int size) {
         load(id);
-        return evaluations.findByReleaseIdOrderByEvaluatedAtAsc(id).stream().map(EvaluationView::of).toList();
+        int p = Math.max(0, page);
+        int s = Math.max(1, Math.min(size, 100));
+        return evaluations.findByReleaseIdOrderByEvaluatedAtAsc(id, PageRequest.of(p, s))
+                .getContent().stream().map(EvaluationView::of).toList();
     }
 
     private Release load(UUID id) {
